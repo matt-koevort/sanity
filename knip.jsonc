@@ -3,6 +3,7 @@
   "ignoreWorkspaces": [
     "dev/*",
     "perf/*",
+    "packages/@repo/ailf",
     "packages/@repo/test-exports",
     "packages/@repo/test-dts-exports",
     "packages/@repo/test-config",
