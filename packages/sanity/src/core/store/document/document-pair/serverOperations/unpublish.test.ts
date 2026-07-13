@@ -103,6 +103,20 @@ describe('unpublish', () => {
   })
 
   describe('execute', () => {
+    it('uses sanity.action.document.unpublish for published context', () => {
+      const client = createMockSanityClient()
+
+      unpublish.execute({
+        client,
+        idPair: {
+          draftId: 'drafts.my-id',
+          publishedId: 'my-id',
+        },
+      } as unknown as OperationArgs)
+
+      expect(client.$log).toMatchSnapshot()
+    })
+
     it('uses sanity.action.document.version.unpublish for version context', () => {
       const client = createMockSanityClient()
 
