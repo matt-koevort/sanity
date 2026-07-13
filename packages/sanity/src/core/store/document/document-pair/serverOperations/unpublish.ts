@@ -1,3 +1,5 @@
+import {type SanityDocumentLike} from '@sanity/types'
+
 import {type OperationImpl} from '../operations/types'
 import {actionsApiClient} from '../utils/actionsApiClient'
 import {isLiveEditEnabled} from '../utils/isLiveEditEnabled'
@@ -14,7 +16,7 @@ export const unpublish: OperationImpl<[], DisabledReason> = {
       if (!snapshots.published) {
         return 'NOT_PUBLISHED'
       }
-      if (snapshots.version?._system?.delete === true) {
+      if ((snapshots.version as SanityDocumentLike | null | undefined)?._system?.delete === true) {
         return 'ALREADY_UNPUBLISHED'
       }
       return false

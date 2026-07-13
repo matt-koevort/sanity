@@ -37,7 +37,9 @@ export interface OperationsAPI {
     | GuardedOperation
   patch: Operation<[patches: Patch[], initialDocument?: Record<string, any>]> | GuardedOperation
   discardChanges: Operation<[], 'NO_CHANGES' | 'NOT_PUBLISHED'> | GuardedOperation
-  unpublish: Operation<[], 'LIVE_EDIT_ENABLED' | 'NOT_PUBLISHED'> | GuardedOperation
+  unpublish:
+    | Operation<[], 'LIVE_EDIT_ENABLED' | 'NOT_PUBLISHED' | 'ALREADY_UNPUBLISHED'>
+    | GuardedOperation
   duplicate:
     | Operation<
         [
