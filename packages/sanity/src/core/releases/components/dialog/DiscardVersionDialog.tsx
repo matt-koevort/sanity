@@ -1,6 +1,5 @@
-import {type ReleaseDocument} from '@sanity/client'
 import {getVersionNameFromId, type VersionId} from '@sanity/id-utils'
-import {Box, Stack, Text, useToast} from '@sanity/ui'
+import {Box, Stack, Text} from '@sanity/ui'
 import {useCallback, useState} from 'react'
 
 import {Dialog} from '../../../../ui-components'
@@ -8,12 +7,9 @@ import {LoadingBlock} from '../../../components'
 import {useDocumentOperation, useSchema} from '../../../hooks'
 import {Translate, useTranslation} from '../../../i18n'
 import {type TargetPerspective} from '../../../perspective/types'
-import {usePerspective} from '../../../perspective/usePerspective'
 import {Preview} from '../../../preview'
 import {getPublishedId, getVersionFromId, isDraftId, isVersionId} from '../../../util/draftUtils'
-import {useVersionOperations} from '../../hooks'
 import {releasesLocaleNamespace} from '../../i18n'
-import {getReleaseIdFromReleaseDocumentId} from '../../util/getReleaseIdFromReleaseDocumentId'
 
 /**
  * @internal
@@ -28,11 +24,9 @@ export function DiscardVersionDialog(props: {
   const {onClose, documentId, documentType, fromPerspective, isGoingToUnpublish} = props
   const {t} = useTranslation(releasesLocaleNamespace)
   const {t: coreT} = useTranslation()
-  const {discardChanges} = useDocumentOperation(getPublishedId(documentId), documentType)
-  const {selectedPerspective} = usePerspective()
-  const {discardVersion} = useVersionOperations()
+  const releaseId = isVersionId(documentId) ? getVersionFromId(documentId) : undefined
+  const {discardChanges} = useDocumentOperation(getPublishedId(documentId), documentType, releaseId)
   const schema = useSchema()
-  const toast = useToast()
   const [isDiscarding, setIsDiscarding] = useState(false)
   const discardType = isDraftId(documentId) ? 'draft' : 'release'
   const rawReleaseName =
@@ -42,37 +36,12 @@ export function DiscardVersionDialog(props: {
 
   const schemaType = schema.get(documentType)
 
-  const handleDiscardVersion = useCallback(async () => {
+  const handleDiscardVersion = useCallback(() => {
     setIsDiscarding(true)
-
-    if (isVersionId(documentId)) {
-      // Workaround for React Compiler not yet fully supporting try/catch/finally syntax
-      const run = async () => {
-        await discardVersion(
-          getVersionFromId(documentId) ||
-            getReleaseIdFromReleaseDocumentId((selectedPerspective as ReleaseDocument)._id),
-          documentId,
-        )
-      }
-      try {
-        await run()
-      } catch (err) {
-        toast.push({
-          closable: true,
-          status: 'error',
-          title: coreT('release.action.discard-version.failure'),
-          description: err.message,
-        })
-      }
-    } else {
-      // on the document header you can also discard the draft
-      discardChanges.execute()
-    }
-
+    discardChanges.execute()
     setIsDiscarding(false)
-
     onClose()
-  }, [documentId, onClose, discardVersion, selectedPerspective, toast, coreT, discardChanges])
+  }, [onClose, discardChanges])
 
   return (
     <Dialog

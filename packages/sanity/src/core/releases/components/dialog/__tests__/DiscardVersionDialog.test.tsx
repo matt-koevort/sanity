@@ -4,6 +4,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {createTestProvider} from '../../../../../../test/testUtils/TestProvider'
 import {defineConfig} from '../../../../config'
+import {useDocumentOperation} from '../../../../hooks/useDocumentOperation'
 import {DiscardVersionDialog} from '../DiscardVersionDialog'
 
 const {previewSpy} = vi.hoisted(() => ({previewSpy: vi.fn()}))
@@ -17,16 +18,10 @@ vi.mock('../../../../preview', () => ({
   },
 }))
 
+const mockDiscardChangesExecute = vi.fn()
+
 vi.mock('../../../../hooks/useDocumentOperation', () => ({
-  useDocumentOperation: vi.fn(() => ({discardChanges: {execute: vi.fn()}})),
-}))
-
-vi.mock('../../../hooks/useVersionOperations', () => ({
-  useVersionOperations: vi.fn(() => ({discardVersion: vi.fn()})),
-}))
-
-vi.mock('../../../../perspective/usePerspective', () => ({
-  usePerspective: vi.fn(() => ({selectedPerspective: 'drafts'})),
+  useDocumentOperation: vi.fn(() => ({discardChanges: {execute: mockDiscardChangesExecute}})),
 }))
 
 const config = defineConfig({
@@ -61,6 +56,8 @@ async function renderDialog(props: {documentId: string; isGoingToUnpublish?: boo
 describe('DiscardVersionDialog preview perspective', () => {
   beforeEach(() => {
     previewSpy.mockClear()
+    mockDiscardChangesExecute.mockClear()
+    vi.mocked(useDocumentOperation).mockClear()
   })
 
   it('previews a discarded draft under the drafts perspective', async () => {
@@ -68,6 +65,7 @@ describe('DiscardVersionDialog preview perspective', () => {
     expect(previewSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({perspectiveStack: ['drafts']}),
     )
+    expect(useDocumentOperation).toHaveBeenCalledWith('my-doc', 'testDoc', undefined)
   })
 
   it('previews a discarded release version under its release perspective', async () => {
@@ -75,6 +73,7 @@ describe('DiscardVersionDialog preview perspective', () => {
     expect(previewSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({perspectiveStack: ['rSummer']}),
     )
+    expect(useDocumentOperation).toHaveBeenCalledWith('my-doc', 'testDoc', 'rSummer')
   })
 
   it('previews the published document (empty perspective) when unpublishing', async () => {
