@@ -106,6 +106,8 @@ const structureLocaleStrings = defineLocalesResources('structure', {
   'action.unpublish.disabled.not-published': 'This document is not published',
   /** Tooltip when action is disabled because the operation is not ready   */
   'action.unpublish.disabled.not-ready': 'Operation not ready',
+  /** Tooltip when action is disabled because the version is already marked for unpublish */
+  'action.unpublish.disabled.already-unpublished': 'This document is already marked for unpublish',
   /** Label for the "Unpublish" document action */
   'action.unpublish.label': 'Unpublish',
   /** Fallback tooltip for the Unpublish document action when publish is invoked for a document with live edit enabled.*/

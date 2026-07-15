@@ -18,7 +18,8 @@ const DISABLED_REASON_KEY = {
   NOT_PUBLISHED: 'action.unpublish.disabled.not-published',
   NOT_READY: 'action.unpublish.disabled.not-ready',
   LIVE_EDIT_ENABLED: 'action.unpublish.disabled.live-edit-enabled',
-}
+  ALREADY_UNPUBLISHED: 'action.unpublish.disabled.already-unpublished',
+} as const
 
 // React Compiler needs functions that are hooks to have the `use` prefix, pascal case are treated as a component, these are hooks even though they're confusingly named `DocumentActionComponent`
 /** @internal */
@@ -98,12 +99,11 @@ export const useUnpublishAction: DocumentActionComponent = ({
       icon: UnpublishIcon,
       disabled: Boolean(unpublish.disabled) || isPermissionsLoading,
       label: t('action.unpublish.label'),
-      title:
-        unpublish.disabled &&
-        unpublish.disabled !== 'NOT_READY' &&
-        unpublish.disabled in DISABLED_REASON_KEY
-          ? t(DISABLED_REASON_KEY[unpublish.disabled as keyof typeof DISABLED_REASON_KEY])
-          : '',
+      title: t(
+        (unpublish.disabled &&
+          DISABLED_REASON_KEY[unpublish.disabled as keyof typeof DISABLED_REASON_KEY]) ||
+          '',
+      ),
       onHandle: () => setConfirmDialogOpen(true),
       dialog,
     }
