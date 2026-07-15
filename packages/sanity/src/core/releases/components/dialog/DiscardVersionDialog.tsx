@@ -37,6 +37,9 @@ export function DiscardVersionDialog(props: {
   const schemaType = schema.get(documentType)
 
   const handleDiscardVersion = useCallback(() => {
+    if (discardChanges.disabled) {
+      return
+    }
     setIsDiscarding(true)
     discardChanges.execute()
     setIsDiscarding(false)
@@ -64,7 +67,7 @@ export function DiscardVersionDialog(props: {
         confirmButton: {
           text: t(`discard-version-dialog.title-${discardType}`),
           onClick: handleDiscardVersion,
-          disabled: isDiscarding,
+          disabled: isDiscarding || Boolean(discardChanges.disabled),
         },
       }}
     >
