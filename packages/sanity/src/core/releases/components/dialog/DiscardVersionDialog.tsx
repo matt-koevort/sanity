@@ -1,15 +1,34 @@
 import {getVersionNameFromId, type VersionId} from '@sanity/id-utils'
-import {Box, Stack, Text} from '@sanity/ui'
-import {useCallback, useState} from 'react'
+import {Box, Stack, Text, useToast} from '@sanity/ui'
+import {useCallback, useEffect, useRef, useState} from 'react'
 
 import {Dialog} from '../../../../ui-components'
 import {LoadingBlock} from '../../../components'
-import {useDocumentOperation, useSchema} from '../../../hooks'
+import {useDocumentOperation, useDocumentOperationEvent, useSchema} from '../../../hooks'
 import {Translate, useTranslation} from '../../../i18n'
 import {type TargetPerspective} from '../../../perspective/types'
 import {Preview} from '../../../preview'
 import {getPublishedId, getVersionFromId, isDraftId, isVersionId} from '../../../util/draftUtils'
 import {releasesLocaleNamespace} from '../../i18n'
+
+function isMatchingDiscardEvent(
+  event: {op: string; idPair: {draftId: string; versionId?: string}},
+  documentId: string,
+): boolean {
+  if (event.op !== 'discardChanges') {
+    return false
+  }
+
+  if (isVersionId(documentId)) {
+    return event.idPair.versionId === documentId
+  }
+
+  if (isDraftId(documentId)) {
+    return !event.idPair.versionId && event.idPair.draftId === documentId
+  }
+
+  return false
+}
 
 /**
  * @internal
@@ -25,8 +44,13 @@ export function DiscardVersionDialog(props: {
   const {t} = useTranslation(releasesLocaleNamespace)
   const {t: coreT} = useTranslation()
   const releaseId = isVersionId(documentId) ? getVersionFromId(documentId) : undefined
-  const {discardChanges} = useDocumentOperation(getPublishedId(documentId), documentType, releaseId)
+  const publishedId = getPublishedId(documentId)
+  const {discardChanges} = useDocumentOperation(publishedId, documentType, releaseId)
+  const event = useDocumentOperationEvent(publishedId, documentType)
+  const prevEvent = useRef(event)
+  const awaitingDiscardRef = useRef(false)
   const schema = useSchema()
+  const toast = useToast()
   const [isDiscarding, setIsDiscarding] = useState(false)
   const discardType = isDraftId(documentId) ? 'draft' : 'release'
   const rawReleaseName =
@@ -36,15 +60,40 @@ export function DiscardVersionDialog(props: {
 
   const schemaType = schema.get(documentType)
 
+  useEffect(() => {
+    if (!event || event === prevEvent.current || !awaitingDiscardRef.current) return
+    if (!isMatchingDiscardEvent(event, documentId)) {
+      prevEvent.current = event
+      return
+    }
+
+    if (event.type === 'success') {
+      awaitingDiscardRef.current = false
+      onClose()
+    }
+
+    if (event.type === 'error') {
+      awaitingDiscardRef.current = false
+      toast.push({
+        closable: true,
+        status: 'error',
+        title: coreT('release.action.discard-version.failure'),
+        description: event.error.message,
+      })
+      setTimeout(() => setIsDiscarding(false), 0)
+    }
+
+    prevEvent.current = event
+  }, [coreT, documentId, event, onClose, toast])
+
   const handleDiscardVersion = useCallback(() => {
     if (discardChanges.disabled) {
       return
     }
     setIsDiscarding(true)
+    awaitingDiscardRef.current = true
     discardChanges.execute()
-    setIsDiscarding(false)
-    onClose()
-  }, [onClose, discardChanges])
+  }, [discardChanges])
 
   return (
     <Dialog
@@ -68,6 +117,7 @@ export function DiscardVersionDialog(props: {
           text: t(`discard-version-dialog.title-${discardType}`),
           onClick: handleDiscardVersion,
           disabled: isDiscarding || Boolean(discardChanges.disabled),
+          loading: isDiscarding,
         },
       }}
     >

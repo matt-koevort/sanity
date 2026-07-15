@@ -1,10 +1,12 @@
 import {defineType} from '@sanity/types'
 import {render, screen, waitFor} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {createTestProvider} from '../../../../../../test/testUtils/TestProvider'
 import {defineConfig} from '../../../../config'
 import {useDocumentOperation} from '../../../../hooks/useDocumentOperation'
+import {useDocumentOperationEvent} from '../../../../hooks/useDocumentOperationEvent'
 import {DiscardVersionDialog} from '../DiscardVersionDialog'
 
 const {previewSpy} = vi.hoisted(() => ({previewSpy: vi.fn()}))
@@ -22,6 +24,10 @@ const mockDiscardChangesExecute = vi.fn()
 
 vi.mock('../../../../hooks/useDocumentOperation', () => ({
   useDocumentOperation: vi.fn(() => ({discardChanges: {execute: mockDiscardChangesExecute}})),
+}))
+
+vi.mock('../../../../hooks/useDocumentOperationEvent', () => ({
+  useDocumentOperationEvent: vi.fn(() => undefined),
 }))
 
 const config = defineConfig({
@@ -58,6 +64,10 @@ describe('DiscardVersionDialog preview perspective', () => {
     previewSpy.mockClear()
     mockDiscardChangesExecute.mockClear()
     vi.mocked(useDocumentOperation).mockClear()
+    vi.mocked(useDocumentOperationEvent).mockReturnValue(undefined)
+    vi.mocked(useDocumentOperation).mockReturnValue({
+      discardChanges: {disabled: false, execute: mockDiscardChangesExecute},
+    } as ReturnType<typeof useDocumentOperation>)
   })
 
   it('previews a discarded draft under the drafts perspective', async () => {
@@ -103,5 +113,70 @@ describe('DiscardVersionDialog preview perspective', () => {
         screen.getByRole('button', {name: 'discard-version-dialog.title-release'}),
       ).toBeDisabled(),
     )
+  })
+
+  it('ignores discard events for other versions on the same published document', async () => {
+    const onClose = vi.fn()
+    const wrapper = await createTestProvider({config})
+    const dialogProps = {
+      onClose,
+      documentId: 'versions.rSummer.my-doc',
+      documentType: 'testDoc',
+      fromPerspective: 'drafts',
+      isGoingToUnpublish: false,
+    } as const
+
+    const {rerender} = render(<DiscardVersionDialog {...dialogProps} />, {wrapper})
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', {name: 'discard-version-dialog.title-release'}))
+
+    vi.mocked(useDocumentOperationEvent).mockReturnValue({
+      type: 'success',
+      op: 'discardChanges',
+      id: 'my-doc',
+      idPair: {
+        publishedId: 'my-doc',
+        draftId: 'drafts.my-doc',
+        versionId: 'versions.other.my-doc',
+      },
+    })
+
+    rerender(<DiscardVersionDialog {...dialogProps} />)
+
+    await waitFor(() => expect(useDocumentOperationEvent).toHaveBeenCalledWith('my-doc', 'testDoc'))
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('closes when discard succeeds for the matching version', async () => {
+    const onClose = vi.fn()
+    const wrapper = await createTestProvider({config})
+    const dialogProps = {
+      onClose,
+      documentId: 'versions.rSummer.my-doc',
+      documentType: 'testDoc',
+      fromPerspective: 'drafts',
+      isGoingToUnpublish: false,
+    } as const
+
+    const {rerender} = render(<DiscardVersionDialog {...dialogProps} />, {wrapper})
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', {name: 'discard-version-dialog.title-release'}))
+
+    vi.mocked(useDocumentOperationEvent).mockReturnValue({
+      type: 'success',
+      op: 'discardChanges',
+      id: 'my-doc',
+      idPair: {
+        publishedId: 'my-doc',
+        draftId: 'drafts.my-doc',
+        versionId: 'versions.rSummer.my-doc',
+      },
+    })
+
+    rerender(<DiscardVersionDialog {...dialogProps} />)
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
   })
 })
