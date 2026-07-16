@@ -96,7 +96,6 @@ export const DocumentPerspectiveList = memo(function DocumentPerspectiveList() {
     isPublishedChipDisabled,
     isPublishSelected,
     nonReleaseVersions,
-    selectedVariantDisplay,
   } = useDocumentPerspectiveList()
 
   return (
